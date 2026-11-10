@@ -99,6 +99,8 @@ Icons are taken from modul-is/form (`modulisForm: icons: fontawesome`), the grid
 | `addDial($key, $label, $list, ?$column)` | value translated by a list |
 | `addLink($key, $label, $destination, ?$parameters, ?$column)` | value as a link, `setNewTab()`, `setLinkClass()` |
 | `addStatus($key, $label, $options, ?$column)` | button with a menu of the options, `setColors()`, `setConfirm()`, `onChange[]` |
+| `addTags($key, $label, fn(ActiveRow $row): iterable, ?$column)` | tags as badges - the callback returns key => text (usually a related table), `setColors([key => 'danger'] \| fn($key, $tag): ?string)` (default `secondary`), `setStyle('outline'\|'subtle'\|'solid')`, `setLimit(2)` - one line with the others under a `+N` menu, without the limit all wrap; `$column` is for sorting and filtering only, the export has the texts separated by a comma |
+| `addProgress(...)` | percent with a bar - `setMax(100)` (`setMax(1)` for a ratio), `setColors([0 => 'danger', 30 => 'warning', 90 => 'success'])` (lowest percent of the color, default `primary`), `setFormat()`; over the maximum a full bar with the real percent, the export has the percent as a number |
 
 `$column` is the path of the value in the row - default the key, `table.column` for a referenced row (chained
 `a.b.column`), `:table.column` for the first related row. The key itself can be the path, `$column` is then needed
@@ -108,6 +110,13 @@ Own cell block of such a column is `{define col-insurance.company.name}`. Settin
 - `setSortable(true|string|Closure)` - by the column, by another database column / expression, or by own sorting `fn(Selection $selection, string $direction)`
 - `setRenderer(fn(ActiveRow $row): string|Html|null)`, `setTemplate($file, $parameters)` (gets `$row`, `$column`), `setReplacement($list)`
 - `setAlign('start'|'center'|'end')` - header, filter and cells of the column, default `center` (`Datagrid::setDefaultAlign()`), `setWidth(15)` (percent) or `setWidth('8rem')`, `setClass()`, `setAttributes()`
+- `setTruncate()` - cells on one line cut by an ellipsis, the whole text in the title; the column takes its width, or shares the space
+  left by the other columns, but it is never narrower than its header. `setWidth('8rem', fixed: true)` keeps the width whatever
+  the content is - the header and the cells are truncated. A status column is never truncated (its menu would be cut), an own cell
+  (`col-{key}`, `setTemplate()`) is truncated without the title
+- `setImage('country.flag_url' | fn(ActiveRow $row): ?string, Column::ImageSmall|ImageMedium|ImageLarge, round: false)` - image in front
+  of the content (flag, logo, avatar), path of the URL in the row or a callback, rows without the URL have none; not used by own cells,
+  the export has the text only
 - `setEditable(fn($id, string $value) => ..., 'text'|'number'|'date'|'textarea'|'select', ?$items)` - edited by a click, `->setValue(fn($row))`, `->setCondition(fn($row): bool)`
 - `setFilterText()`, `setFilterSelect()`, `setFilterMultiSelect()`, `setFilterDate()`, `setFilterDateRange()`, `setFilterRange()` - filter in the header of the column
 
@@ -208,6 +217,16 @@ $grid->applyColumnSettings($settings);      // order and hidden columns without 
 Unknown keys (columns removed since the settings were stored) are ignored, columns missing in the order (added later) are
 behind the ordered ones. A filter and sorting of a hidden column are not applied. Exports keep all columns.
 
+### Menu of a column
+
+`$grid->setColumnMenu()` adds a button with a menu to the header of each column. A column gets only the items it supports:
+
+- sorting ascending / descending - sortable columns (`sortBy($key, 'ASC'|'DESC')` without the menu)
+- hiding the column and "Spravovat sloupce" (opens the dialog above) - only with `setColumnSettings()`, the hidden column is stored
+  by its callback (`hideColumn($key)` without the menu), the last visible column cannot be hidden
+
+Texts of the items are `columnMenu`, `sortAsc`, `sortDesc`, `hideColumn` and `manageColumns` (`setTexts()`).
+
 ### Redraw
 
 `$grid->reload()` redraws the grid (AJAX) or reloads the page, `$grid->redrawItem($id)` redraws one row.
@@ -218,6 +237,9 @@ behind the ordered ones. A filter and sorting of a hidden column are not applied
 (`data-datagrid-confirm`), checkboxes of group actions, detail of a row, editable cells, collapsible outer filters and the dialog
 of the settings of the columns. All listeners are on the
 document, grids in redrawn snippets need no initialization.
+
+The grid writes no `style` attributes (blocked by CSP without `'unsafe-inline'`) - widths of the columns and bars of
+the progress are in `data-datagrid-style` and the client side sets them by CSSOM, after a redraw too.
 
 ## Development
 

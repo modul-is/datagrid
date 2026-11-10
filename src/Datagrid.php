@@ -13,7 +13,9 @@ use ModulIS\Datagrid\Column\Column;
 use ModulIS\Datagrid\Column\DateTimeColumn;
 use ModulIS\Datagrid\Column\LinkColumn;
 use ModulIS\Datagrid\Column\NumberColumn;
+use ModulIS\Datagrid\Column\ProgressColumn;
 use ModulIS\Datagrid\Column\StatusColumn;
+use ModulIS\Datagrid\Column\TagsColumn;
 use ModulIS\Datagrid\Export\CsvExport;
 use ModulIS\Datagrid\Export\Export;
 use ModulIS\Datagrid\Filter\DateFilter;
@@ -91,7 +93,12 @@ class Datagrid extends Control
 			'columnSettingsReset' => 'Výchozí nastavení',
 			'columnSettingsCancel' => 'Zrušit',
 			'moveUp' => 'Posunout výš',
-			'moveDown' => 'Posunout níž'
+			'moveDown' => 'Posunout níž',
+			'columnMenu' => 'Možnosti sloupce',
+			'sortAsc' => 'Seřadit vzestupně',
+			'sortDesc' => 'Seřadit sestupně',
+			'hideColumn' => 'Skrýt sloupec',
+			'manageColumns' => 'Spravovat sloupce'
 		]
 	];
 
@@ -137,6 +144,8 @@ class Datagrid extends Control
 	private int $outerFilterColumns = 4;
 
 	private bool $collapsibleOuterFilters = false;
+
+	private bool $columnMenu = false;
 
 	/** @var array<string, string> */
 	private array $texts;
@@ -351,6 +360,18 @@ class Datagrid extends Control
 
 
 	/**
+	 * Menu in the header of each column - sorting, filter, hiding the column and the settings of the columns,
+	 * a column gets only the items it supports (hiding and the settings need setColumnSettings())
+	 */
+	public function setColumnMenu(bool $columnMenu = true): static
+	{
+		$this->columnMenu = $columnMenu;
+
+		return $this;
+	}
+
+
+	/**
 	 * Changes the <tr> of a row - e.g. a class by the state of the row
 	 *
 	 * @param \Closure(ActiveRow $row, Html $tr): void $callback
@@ -408,6 +429,27 @@ class Datagrid extends Control
 	public function addNumber(string $key, string $label, ?string $column = null): NumberColumn
 	{
 		return $this->addColumn(new NumberColumn($this, $key, $label, $column ?? $key));
+	}
+
+
+	/**
+	 * Percent with a bar - the value is a part of the maximum (ProgressColumn::setMax(), default 100)
+	 */
+	public function addProgress(string $key, string $label, ?string $column = null): ProgressColumn
+	{
+		return $this->addColumn(new ProgressColumn($this, $key, $label, $column ?? $key));
+	}
+
+
+	/**
+	 * Tags of the row as badges - $tags returns key => text (usually from a related table), the column is used
+	 * for sorting and filtering only
+	 *
+	 * @param \Closure(ActiveRow): iterable<int|string, string> $tags
+	 */
+	public function addTags(string $key, string $label, \Closure $tags, ?string $column = null): TagsColumn
+	{
+		return $this->addColumn(new TagsColumn($this, $key, $label, $column ?? $key, $tags));
 	}
 
 
@@ -546,6 +588,26 @@ class Datagrid extends Control
 	public function isColumnVisible(string $key): bool
 	{
 		return isset($this->columns[$key]) && !in_array($key, $this->hiddenColumns, true);
+	}
+
+
+	/**
+	 * Hides a visible column and stores it by the callback of setColumnSettings() - the last visible column stays
+	 */
+	public function hideColumn(string $key): static
+	{
+		if($this->columnSettingsCallback && $this->isColumnVisible($key) && count($this->getVisibleColumns()) > 1)
+		{
+			$settings = [
+				'order' => array_keys($this->getOrderedColumns()),
+				'hidden' => array_values(array_unique([...$this->hiddenColumns, $key]))
+			];
+
+			($this->columnSettingsCallback)($settings);
+			$this->applyColumnSettings($settings);
+		}
+
+		return $this;
 	}
 
 
@@ -863,6 +925,25 @@ class Datagrid extends Control
 	}
 
 
+	/**
+	 * Sorting by a sortable column - ASC or DESC, without the direction the current one is switched; other keys are ignored
+	 */
+	public function sortBy(string $key, ?string $direction = null): static
+	{
+		if(isset($this->columns[$key]) && $this->columns[$key]->isSortable())
+		{
+			$direction = in_array($direction, ['ASC', 'DESC'], true)
+				? $direction
+				: (($this->getSort()[$key] ?? null) === 'ASC' ? 'DESC' : 'ASC');
+
+			$this->sort = [$key => $direction];
+			$this->page = 1;
+		}
+
+		return $this;
+	}
+
+
 	public function applySort(Selection $selection): void
 	{
 		$sort = $this->getSort();
@@ -1072,14 +1153,12 @@ class Datagrid extends Control
 	 ********************************************************************************/
 
 
-	public function handleSort(string $key): void
+	/**
+	 * Without the direction the current one is switched (click on the header), the menu of the column sends it
+	 */
+	public function handleSort(string $key, ?string $direction = null): void
 	{
-		if(isset($this->columns[$key]) && $this->columns[$key]->isSortable())
-		{
-			$this->sort = [$key => ($this->getSort()[$key] ?? null) === 'ASC' ? 'DESC' : 'ASC'];
-			$this->page = 1;
-		}
-
+		$this->sortBy($key, $direction);
 		$this->storeState();
 		$this->reload();
 	}
@@ -1215,6 +1294,21 @@ class Datagrid extends Control
 			$this->applyColumnSettings($settings);
 		}
 
+		$this->reload();
+	}
+
+
+	/**
+	 * Hides the column from its menu - stored as the settings of the columns, the last visible column stays
+	 */
+	public function handleHideColumn(string $key): void
+	{
+		if(!$this->columnSettingsCallback)
+		{
+			$this->getPresenter()->error('Settings of the columns are not enabled.');
+		}
+
+		$this->hideColumn($key);
 		$this->reload();
 	}
 
@@ -1407,6 +1501,7 @@ class Datagrid extends Control
 			'columns' => $columns,
 			'orderedColumns' => $this->getOrderedColumns(),
 			'columnSettings' => $this->hasColumnSettings(),
+			'columnMenu' => $this->columnMenu,
 			'actions' => $this->actions,
 			'toolbarButtons' => $this->toolbarButtons,
 			'groupActions' => $this->groupActions,

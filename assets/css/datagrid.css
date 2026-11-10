@@ -4,6 +4,151 @@
 		vertical-align: bottom;
 	}
 
+	/* the cell gets the width of the column instead of the width of its text (Column::setTruncate(), setWidth(fixed: true)) */
+	.datagrid-table > * > tr > .datagrid-truncate {
+		max-width: 0;
+	}
+
+	.datagrid-truncate-content {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.datagrid-sort:has(> .datagrid-truncate-content) {
+		max-width: 100%;
+	}
+
+	.datagrid-sort > .datagrid-truncate-content {
+		min-width: 0;
+	}
+
+	/* header with the menu of the column (Datagrid::setColumnMenu()) - the label keeps the align of the column, the button is at the edge */
+	.datagrid-th {
+		display: flex;
+		gap: .25rem;
+		align-items: center;
+	}
+
+	.datagrid-th-label {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	.datagrid-column-menu {
+		flex: none;
+	}
+
+	.datagrid-column-menu-toggle {
+		opacity: .4;
+	}
+
+	.datagrid-table > thead > tr > th:hover .datagrid-column-menu-toggle,
+	.datagrid-column-menu-toggle:focus-visible,
+	.datagrid-column-menu-toggle[aria-expanded="true"] {
+		opacity: 1;
+	}
+
+	@media (hover: none) {
+		.datagrid-column-menu-toggle {
+			opacity: 1;
+		}
+	}
+
+	.datagrid-column-menu .menu {
+		font-weight: var(--bs-font-weight-normal);
+		text-align: start;
+	}
+
+	/* image in front of the content (Column::setImage()) - the text next to it is truncated in a truncated cell */
+	.datagrid-media {
+		display: inline-flex;
+		gap: .5rem;
+		align-items: center;
+		max-width: 100%;
+		vertical-align: middle;
+	}
+
+	.datagrid-media-text {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.datagrid-image {
+		flex: none;
+		width: auto;
+		object-fit: cover;
+	}
+
+	.datagrid-image-sm {
+		height: 1.25em;
+	}
+
+	.datagrid-image-md {
+		height: 2rem;
+	}
+
+	.datagrid-image-lg {
+		height: 3rem;
+	}
+
+	.datagrid-image.rounded-circle {
+		aspect-ratio: 1;
+	}
+
+	/* percent with a bar (ProgressColumn) - Bootstrap progress, the color is the theme of the bar */
+	.datagrid-progress {
+		display: flex;
+		gap: .375rem;
+		align-items: center;
+		min-width: 7rem;
+	}
+
+	.datagrid-progress > .progress {
+		--bs-progress-height: .5rem;
+		flex: 1 1 auto;
+	}
+
+	.datagrid-progress-value {
+		flex: 0 0 auto;
+		min-width: 2.75em;
+		font-size: var(--bs-font-size-sm);
+		font-variant-numeric: tabular-nums;
+		text-align: end;
+		white-space: nowrap;
+	}
+
+	/* tags (TagsColumn) - all wrap to more lines, or the ones over the limit are in the menu of "+N" */
+	.datagrid-tags {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: .25rem;
+		align-items: center;
+		vertical-align: middle;
+	}
+
+	.datagrid-table td.text-center .datagrid-tags {
+		justify-content: center;
+	}
+
+	.datagrid-table td.text-end .datagrid-tags {
+		justify-content: flex-end;
+	}
+
+	.datagrid-tags-nowrap {
+		flex-wrap: nowrap;
+	}
+
+	.datagrid-tags-more {
+		cursor: pointer;
+	}
+
+	.datagrid-tags-menu {
+		max-width: 20rem;
+		padding: .5rem;
+	}
+
 	/* sortable header - arrow of the current direction, both arrows dimmed when not sorted */
 	.datagrid-sort {
 		display: inline-flex;

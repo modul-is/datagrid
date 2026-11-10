@@ -12,11 +12,11 @@ use Nette\HtmlStringable;
  */
 class NumberColumn extends Column
 {
-	private int $decimals = 0;
+	protected int $decimals = 0;
 
-	private string $decimalSeparator = ',';
+	protected string $decimalSeparator = ',';
 
-	private string $thousandsSeparator = "\u{a0}";
+	protected string $thousandsSeparator = "\u{a0}";
 
 
 	public function setFormat(int $decimals = 0, string $decimalSeparator = ',', string $thousandsSeparator = "\u{a0}"): static

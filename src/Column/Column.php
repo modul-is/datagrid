@@ -25,9 +25,26 @@ class Column
 
 	public const string AlignEnd = 'end';
 
+	public const string ImageSmall = 'sm';
+
+	public const string ImageMedium = 'md';
+
+	public const string ImageLarge = 'lg';
+
 	protected ?string $align = null;
 
 	protected int|string|null $width = null;
+
+	protected bool $fixedWidth = false;
+
+	protected bool $truncate = false;
+
+	/** @var string|(\Closure(ActiveRow): ?string)|null */
+	protected string|\Closure|null $image = null;
+
+	protected string $imageSize = self::ImageSmall;
+
+	protected bool $imageRound = false;
 
 	protected ?string $class = null;
 
@@ -106,11 +123,13 @@ class Column
 
 
 	/**
-	 * Width of the column - percent as a number (setWidth(15)), or any CSS width as a string (setWidth('8rem'))
+	 * Width of the column - percent as a number (setWidth(15)), or any CSS width as a string (setWidth('8rem')).
+	 * A fixed column keeps the width whatever the content is - the header and the cells are truncated (see setTruncate()).
 	 */
-	public function setWidth(int|string $width): static
+	public function setWidth(int|string $width, bool $fixed = false): static
 	{
 		$this->width = $width;
+		$this->fixedWidth = $fixed;
 
 		return $this;
 	}
@@ -119,6 +138,48 @@ class Column
 	public function getWidth(): ?string
 	{
 		return is_int($this->width) ? $this->width . '%' : $this->width;
+	}
+
+
+	public function isFixedWidth(): bool
+	{
+		return $this->fixedWidth && $this->width !== null;
+	}
+
+
+	/**
+	 * Style of the header cell - set by the client side (data-datagrid-style), a style attribute is blocked by CSP without 'unsafe-inline'
+	 *
+	 * @return array<string, string>|null
+	 */
+	public function getHeaderStyle(): ?array
+	{
+		$width = $this->getWidth();
+
+		if($width === null)
+		{
+			return null;
+		}
+
+		return $this->isFixedWidth() ? ['width' => $width, 'min-width' => $width] : ['width' => $width];
+	}
+
+
+	/**
+	 * Cells on one line cut by an ellipsis, the whole text in the title - the column takes its width (setWidth()),
+	 * or shares the space left by the other columns, but it is never narrower than its header
+	 */
+	public function setTruncate(bool $truncate = true): static
+	{
+		$this->truncate = $truncate;
+
+		return $this;
+	}
+
+
+	public function isTruncated(): bool
+	{
+		return $this->truncate || $this->isFixedWidth();
 	}
 
 
@@ -292,6 +353,69 @@ class Column
 		}
 
 		return $this->format($value);
+	}
+
+
+	/**
+	 * Image in front of the content of the cell (flag, logo, avatar)
+	 *
+	 * @param string|\Closure(ActiveRow): ?string $src path of the URL in the row, or a callback returning the URL - rows without it have no image
+	 * @param string $size sm (height of the text), md or lg
+	 */
+	public function setImage(string|\Closure $src, string $size = self::ImageSmall, bool $round = false): static
+	{
+		if(!in_array($size, [self::ImageSmall, self::ImageMedium, self::ImageLarge], true))
+		{
+			throw new \Nette\InvalidArgumentException("Size of the image has to be sm, md or lg, '$size' given.");
+		}
+
+		$this->image = $src;
+		$this->imageSize = $size;
+		$this->imageRound = $round;
+
+		return $this;
+	}
+
+
+	public function getImage(ActiveRow $row): ?string
+	{
+		if($this->image === null)
+		{
+			return null;
+		}
+
+		$src = $this->image instanceof \Closure ? ($this->image)($row) : RowValue::get($row, $this->image);
+
+		return is_string($src) && $src !== '' ? $src : null;
+	}
+
+
+	/**
+	 * Content of the cell with the image - render() stays the value itself (export, title of a truncated cell)
+	 */
+	public function renderCell(ActiveRow $row): string|HtmlStringable|null
+	{
+		$content = $this->render($row);
+		$src = $this->getImage($row);
+
+		if($src === null)
+		{
+			return $content;
+		}
+
+		$image = Html::el('img', [
+			'src' => $src,
+			'alt' => '',
+			'loading' => 'lazy',
+			'class' => ['datagrid-image', 'datagrid-image-' . $this->imageSize, $this->imageRound ? 'rounded-circle' : null]
+		]);
+
+		$text = Html::el('span', ['class' => 'datagrid-media-text']);
+		$content instanceof HtmlStringable ? $text->addHtml($content) : $text->setText((string) $content);
+
+		return Html::el('span', ['class' => 'datagrid-media'])
+			->addHtml($image)
+			->addHtml($text);
 	}
 
 

@@ -1,6 +1,6 @@
 /**
  * Client side of modul-is/datagrid - filters submitted while typing, confirmation of actions, checkboxes
- * of group actions, detail of a row, editable cells, collapsible outer filters and settings of the columns.
+ * of group actions, detail of a row, editable cells, collapsible outer filters, menu of a column and settings of the columns.
  *
  *     import { initDatagrid } from '@modul-is/datagrid';
  *     import '@modul-is/datagrid/css';
@@ -45,6 +45,15 @@ export function initDatagrid(najaInstance)
 	document.addEventListener('dragend', onColumnDragEnd);
 
 	naja.snippetHandler.addEventListener('afterUpdate', onAfterUpdate);
+
+	if (document.readyState === 'loading')
+	{
+		document.addEventListener('DOMContentLoaded', () => applyStyles(document), { once: true });
+	}
+	else
+	{
+		applyStyles(document);
+	}
 }
 
 
@@ -646,5 +655,35 @@ function onAfterUpdate(event)
 		restoreOuterFilters(grid);
 	}
 
+	applyStyles(event.detail.snippet);
 	restoreTyping();
+}
+
+
+/**
+ * Styles of [data-datagrid-style] (widths of the columns, bars of the progress) - set by CSSOM, because a style
+ * attribute in the markup is blocked by CSP without 'unsafe-inline'
+ */
+function applyStyles(root)
+{
+	const elements = root.matches?.('[data-datagrid-style]') ? [root] : [];
+
+	for (const element of [...elements, ...root.querySelectorAll('[data-datagrid-style]')])
+	{
+		let style = {};
+
+		try
+		{
+			style = JSON.parse(element.dataset.datagridStyle);
+		}
+		catch
+		{
+			continue;
+		}
+
+		for (const [property, value] of Object.entries(style))
+		{
+			element.style.setProperty(property, value);
+		}
+	}
 }

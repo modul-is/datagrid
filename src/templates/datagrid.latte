@@ -4,7 +4,7 @@
  * The filter form and the form of group actions are empty <form> elements, their controls (filters in the header,
  * checkboxes in the rows) belong to them by the form attribute. Blocks can be overridden in an own template
  * (Datagrid::setTemplateFile(), {extends $originalTemplate}): toolbar, outerFilters, header, filters,
- * row, cell, actions, empty, footer, pagination, columnSettings - and "col-{key}" for the cell of one column.
+ * row, cell, actions, empty, footer, pagination, columnSettings, columnMenu - and "col-{key}" for the cell of one column.
  * $columns are the visible columns in the order of the settings of the columns.
  *}
 {varType ModulIS\Datagrid\Datagrid $grid}
@@ -94,19 +94,27 @@
 							</th>
 							<th
 								n:foreach="$columns as $key => $column"
-								n:class="'text-' . $column->getAlign(), $column->getClass()"
-								style={$column->getWidth() ? 'width: ' . $column->getWidth()}
+								n:class="'text-' . $column->getAlign(), $column->getClass(), $column->isFixedWidth() ? datagrid-truncate"
+								data-datagrid-style={$column->getHeaderStyle()}
 							>
-								{if $column->isSortable()}
-									{var $direction = $sort[$key] ?? null}
-									<a
-										n:href="sort!, key: $key"
-										n:class="ajax, datagrid-sort, $direction ? 'is-sorted', $direction === 'DESC' ? 'is-desc'"
-										aria-sort="{$direction === 'ASC' ? 'ascending' : ($direction === 'DESC' ? 'descending' : 'none')}"
-									>{$column->getLabel()}</a>
-								{else}
-									{$column->getLabel()}
-								{/if}
+								{var $hasMenu = $columnMenu && ($column->isSortable() || $columnSettings)}
+								<div n:tag-if="$hasMenu" class="datagrid-th">
+									<span n:tag-if="$hasMenu" class="datagrid-th-label">
+										{if $column->isSortable()}
+											{var $direction = $sort[$key] ?? null}
+											<a
+												n:href="sort!, key: $key"
+												n:class="ajax, datagrid-sort, $direction ? 'is-sorted', $direction === 'DESC' ? 'is-desc'"
+												aria-sort="{$direction === 'ASC' ? 'ascending' : ($direction === 'DESC' ? 'descending' : 'none')}"
+											><span n:tag-if="$column->isFixedWidth()" class="datagrid-truncate-content" title={$column->getLabel()}>{$column->getLabel()}</span></a>
+										{else}
+											<span n:tag-if="$column->isFixedWidth()" class="datagrid-truncate-content" title={$column->getLabel()}>{$column->getLabel()}</span>
+										{/if}
+									</span>
+									{if $hasMenu}
+										{include columnMenu, key: $key, column: $column}
+									{/if}
+								</div>
 							</th>
 							<th n:if="$hasActions" class="text-end datagrid-actions">{$texts['actions']}</th>
 						</tr>
@@ -209,23 +217,28 @@
 {define cell, string $id, Nette\Database\Table\ActiveRow $row, string $key, ModulIS\Datagrid\Column\Column $column}
 	{var $editable = $column->getEditable()}
 	{var $editing = $editable && $editable->isEditable($row)}
+	{var $truncated = $column->isTruncated()}
+	{var $ownContent = hasBlock("col-$key") || $column->getTemplate()}
 	<td
-		n:class="'text-' . $column->getAlign(), $column->getClass(), $editing ? datagrid-editable"
+		n:class="'text-' . $column->getAlign(), $column->getClass(), $editing ? datagrid-editable, $truncated ? datagrid-truncate"
 		n:attr="$column->getAttributes()"
 		data-datagrid-edit={$editing ? $grid->link('edit!', [id => $id, key => $key])}
 		data-datagrid-edit-type={$editing ? $editable->getType()}
 		data-datagrid-edit-value={$editing ? $editable->getInputValue($row, $column)}
 		data-datagrid-edit-items={$editing && $editable->getItems() !== null ? $editable->getItems()}
 	>
-		{ifset block "col-$key"}
-			{include block "col-$key", row: $row, column: $column}
-		{elseif $column->getTemplate()}
-			{include $column->getTemplate(), row: $row, column: $column, (expand) $column->getTemplateParameters()}
-		{elseif $column instanceof ModulIS\Datagrid\Column\StatusColumn}
-			{include status, id: $id, row: $row, column: $column}
-		{else}
-			{$column->render($row)}
-		{/ifset}
+		{* own content of the cell has no text for the title - it can set its own *}
+		<div n:tag-if="$truncated" class="datagrid-truncate-content" title={$truncated && !$ownContent ? ($column->renderText($row) ?: null)}>
+			{ifset block "col-$key"}
+				{include block "col-$key", row: $row, column: $column}
+			{elseif $column->getTemplate()}
+				{include $column->getTemplate(), row: $row, column: $column, (expand) $column->getTemplateParameters()}
+			{elseif $column instanceof ModulIS\Datagrid\Column\StatusColumn}
+				{include status, id: $id, row: $row, column: $column}
+			{else}
+				{$column->renderCell($row)}
+			{/ifset}
+		</div>
 	</td>
 {/define}
 
@@ -253,6 +266,42 @@
 	{else}
 		<span class="badge theme-{$column->getColor($current)}">{$text}</span>
 	{/if}
+{/define}
+
+
+{define columnMenu, string $key, ModulIS\Datagrid\Column\Column $column}
+	{var $direction = $sort[$key] ?? null}
+	<div class="datagrid-column-menu">
+		<button
+			type="button"
+			class="btn-text theme-secondary btn-sm btn-icon datagrid-column-menu-toggle"
+			data-bs-toggle="menu"
+			data-bs-placement="bottom-end"
+			aria-expanded="false"
+			title="{$texts['columnMenu']}"
+			aria-label="{$texts['columnMenu']}: {$column->getLabel()}"
+		><span aria-hidden="true">&#8942;</span></button>
+		<div class="menu">
+			{if $column->isSortable()}
+				<a n:href="sort!, key: $key, direction: 'ASC'" n:class="ajax, menu-item, $direction === 'ASC' ? active" aria-current={$direction === 'ASC' ? 'true'}>
+					{$grid->icon('arrow-up')} {$texts['sortAsc']}
+				</a>
+				<a n:href="sort!, key: $key, direction: 'DESC'" n:class="ajax, menu-item, $direction === 'DESC' ? active" aria-current={$direction === 'DESC' ? 'true'}>
+					{$grid->icon('arrow-down')} {$texts['sortDesc']}
+				</a>
+			{/if}
+
+			{if $columnSettings}
+				<hr n:if="$column->isSortable()" class="menu-divider">
+				<a n:if="count($columns) > 1" n:href="hideColumn!, key: $key" class="ajax menu-item">
+					{$grid->icon('eye-slash')} {$texts['hideColumn']}
+				</a>
+				<button type="button" class="menu-item" data-datagrid-columns-open>
+					{$grid->icon('table-columns')} {$texts['manageColumns']}
+				</button>
+			{/if}
+		</div>
+	</div>
 {/define}
 
 

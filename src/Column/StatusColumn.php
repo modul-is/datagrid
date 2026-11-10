@@ -158,4 +158,13 @@ class StatusColumn extends Column
 
 		return $option === null ? (string) $this->getValue($row) : $this->options[$option];
 	}
+
+
+	/**
+	 * The menu of the options is positioned absolutely - the cut cell would hide it
+	 */
+	public function isTruncated(): bool
+	{
+		return false;
+	}
 }

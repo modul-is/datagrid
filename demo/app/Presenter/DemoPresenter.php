@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace ModulIS\Datagrid\Demo\Presenter;
 
+use ModulIS\Datagrid\Column\Column;
 use ModulIS\Datagrid\Datagrid;
 use ModulIS\Datagrid\Demo\Model\DemoDatabase;
 use Nette\Database\Explorer;
@@ -46,6 +47,33 @@ class DemoPresenter extends \Nette\Application\UI\Presenter
 	}
 
 
+	/**
+	 * Avatar with the initials - the demo has no images, a real application returns the URL of a photo or a logo
+	 */
+	private function createAvatar(ActiveRow $row): string
+	{
+		$colors = ['#0d6efd', '#198754', '#6f42c1', '#d63384', '#fd7e14'];
+		$initials = mb_substr((string) $row->firstname, 0, 1) . mb_substr((string) $row->lastname, 0, 1);
+		$svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="' . $colors[$row->id % count($colors)] . '"/>'
+			. '<text x="16" y="21" font-family="sans-serif" font-size="13" fill="#fff" text-anchor="middle">' . htmlspecialchars($initials) . '</text></svg>';
+
+		return 'data:image/svg+xml,' . rawurlencode($svg);
+	}
+
+
+	/**
+	 * Tags picked by the id - the demo has no table of tags, a real application reads them from a related table
+	 *
+	 * @return array<string, string>
+	 */
+	private function createTags(ActiveRow $row): array
+	{
+		$tags = ['vip' => 'VIP', 'debtor' => 'Dlužník', 'company' => 'Firma', 'newsletter' => 'Newsletter', 'new' => 'Nový klient'];
+
+		return array_filter($tags, fn(string $key): bool => crc32($row->id . $key) % 2 === 0, ARRAY_FILTER_USE_KEY);
+	}
+
+
 	protected function createComponentGrid(): Datagrid
 	{
 		$insurances = $this->Explorer->table('insurance')->fetchPairs('id', 'name');
@@ -53,6 +81,10 @@ class DemoPresenter extends \Nette\Application\UI\Presenter
 		$grid = new Datagrid($this->Explorer->table('person'));
 		$grid->setDefaultSort(['lastname' => 'ASC']);
 		$grid->setDefaultFilter(['active' => 1]);
+		$grid->setColumnMenu();
+
+		$columns = $this->getSession('demo-columns');
+		$grid->setColumnSettings($columns->get('settings'), fn(?array $settings) => $columns->set('settings', $settings));
 
 		$grid->addNumber('id', 'ID')
 			->setWidth(5)
@@ -62,11 +94,13 @@ class DemoPresenter extends \Nette\Application\UI\Presenter
 		$grid->addText('name', 'Jméno', 'lastname')
 			->setAlign('start')
 			->setRenderer(fn(ActiveRow $row): Html => Html::el('strong')->setText($row->lastname . ' ' . $row->firstname))
+			->setImage($this->createAvatar(...), Column::ImageMedium, round: true)
 			->setSortable()
 			->setFilterText(['lastname', 'firstname', 'email']);
 
 		$grid->addText('email', 'E-mail')
 			->setAlign('start')
+			->setWidth('8rem', fixed: true)
 			->setSortable();
 
 		$grid->addDial('role', 'Role', DemoDatabase::Roles)
@@ -107,6 +141,16 @@ class DemoPresenter extends \Nette\Application\UI\Presenter
 			->setSortable()
 			->setFilterRange();
 
+		$grid->addTags('tags', 'Štítky', $this->createTags(...))
+			->setColors(['vip' => 'warning', 'debtor' => 'danger', 'company' => 'primary'])
+			->setLimit(2);
+
+		$grid->addProgress('salaryShare', 'Plat z maxima', 'salary')
+			->setMax(120000)
+			->setFormat(1)
+			->setColors([0 => 'danger', 30 => 'warning', 75 => 'success'])
+			->setSortable();
+
 		$grid->addDateTime('created_at', 'Vytvořeno')
 			->setFormat('j. n. Y H:i')
 			->setSortable()
@@ -114,6 +158,7 @@ class DemoPresenter extends \Nette\Application\UI\Presenter
 
 		$grid->addText('note', 'Poznámka')
 			->setWidth(15)
+			->setTruncate()
 			->setEditable(function(int|string $id, string $value): void
 			{
 				$this->Explorer->table('person')->where('id', $id)->update(['note' => $value === '' ? null : $value]);
@@ -192,6 +237,7 @@ class DemoPresenter extends \Nette\Application\UI\Presenter
 		$grid->setOuterFilters();
 		$grid->setOuterFilterColumns(3);
 		$grid->setCollapsibleOuterFilters();
+		$grid->setColumnMenu();
 
 		$grid->addText('lastname', 'Příjmení')
 			->setSortable()
