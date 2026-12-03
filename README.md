@@ -56,7 +56,7 @@ The grid never changes the `Selection` given to it - it works with clones.
 
 ```
 composer require modul-is/datagrid
-npm install @modul-is/datagrid @modul-is/form bootstrap@6.0.0-alpha.1 naja nette-forms
+npm install @modul-is/datagrid @modul-is/form bootstrap@6.0.0-alpha.2 naja nette-forms
 ```
 
 ```js
