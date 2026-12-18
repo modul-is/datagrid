@@ -191,6 +191,11 @@
 		min-width: 8.5rem;
 	}
 
+	.datagrid-outer-filters .datagrid-range > * {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
 	.datagrid-check {
 		width: 1%;
 	}
@@ -214,6 +219,37 @@
 
 	.datagrid-saving {
 		opacity: .5;
+	}
+
+	.datagrid-outer-filters {
+		padding-bottom: .75rem;
+	}
+
+	.datagrid-footer {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+		gap: .75rem;
+		padding-top: .75rem;
+	}
+
+	.datagrid-footer-pagination {
+		justify-self: center;
+	}
+
+	.datagrid-footer-per-page {
+		justify-self: end;
+	}
+
+	@media (max-width: 575.98px) {
+		.datagrid-footer {
+			grid-template-columns: 1fr;
+			justify-items: center;
+		}
+
+		.datagrid-footer-per-page {
+			justify-self: center;
+		}
 	}
 
 	.datagrid-footer .form-control {
