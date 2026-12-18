@@ -69,7 +69,7 @@
 
 			<div
 				n:if="$outerFilters"
-				class="row g-2 align-items-end datagrid-outer-filters"
+				class="row g-2 gy-4 align-items-end datagrid-outer-filters"
 				id="{$outerFiltersId}"
 				hidden={$collapsibleOuterFilters && !$hasFilter}
 				data-datagrid-outer-filters
@@ -166,16 +166,18 @@
 		</div>
 
 		{block footer}
-			<div n:if="$paginator" class="d-flex flex-wrap align-items-center gap-3 datagrid-footer">
+			<div n:if="$paginator" class="datagrid-footer">
 				<div class="fs-sm fg-3">
 					{if $paginator->getItemCount()}
 						{=sprintf($texts['items'], $paginator->getOffset() + 1, $paginator->getOffset() + $paginator->getLength(), $paginator->getItemCount())}
 					{/if}
 				</div>
 
-				{include pagination}
+				<div class="datagrid-footer-pagination">
+					{include pagination}
+				</div>
 
-				<div class="d-flex align-items-center gap-2 ms-auto">
+				<div class="d-flex align-items-center gap-2 datagrid-footer-per-page">
 					<label for="{$grid['filterForm']['perPage']->getHtmlId()}" class="fs-sm fg-3 text-nowrap">{$texts['perPage']}</label>
 					{$grid['filterForm']['perPage']->getCoreControl()|noescape}
 				</div>
